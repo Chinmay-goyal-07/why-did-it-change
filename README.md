@@ -76,9 +76,9 @@ See [docs/architecture.md](docs/architecture.md) for details and [core/schema.md
 
 | Role | Person | Owns |
 |---|---|---|
-| Person A: Data & AI Lead | _name_ | `analysis/`, `database/`, `data/`, `notebooks/` |
+| Person A: Data & AI Lead | Jiten | `analysis/`, `database/`, `data/`, `notebooks/` |
 | Person B: Application & Interface Lead | Chinmay | `app.py`, `pages/`, `ui/` |
-| Shared | both | `core/` (agree changes before merging) |
+| Shared | both | `core/`  |
 
 ## Roadmap
 
