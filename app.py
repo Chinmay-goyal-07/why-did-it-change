@@ -1,7 +1,7 @@
-"""WhyDidItChange? - entry point.
+"""WhyDidItChange? - entry point and page router.
 
 Run from the project folder with:
-    streamlit run app.py
+    py -m streamlit run app.py
 """
 
 import streamlit as st
@@ -12,18 +12,14 @@ st.set_page_config(
     layout="wide",
 )
 
-st.title("WhyDidItChange? 📊")
-st.subheader("AI-Powered Business Intelligence for Local Shops")
+pages = [
+    st.Page("pages/overview.py", title="Overview", icon="🏠", default=True),
+    st.Page("pages/sales_analytics.py", title="Sales Analytics", icon="📈"),
+    st.Page("pages/inventory.py", title="Inventory", icon="📦"),
+    st.Page("pages/ai_assistant.py", title="AI Assistant", icon="🤖"),
+]
 
-st.write("Understand what changed in your business, where it changed, and why.")
+st.sidebar.title("WhyDidItChange?")
+st.sidebar.caption("AI-powered business intelligence for local shops")
 
-st.success("Hello, world! Your Streamlit setup is working.")
-
-# Placeholder KPI cards. These numbers are made up and will be replaced
-# with real values from core/data.py once the data layer exists.
-col1, col2, col3 = st.columns(3)
-col1.metric("Total Revenue", "₹2,50,000", "-12%")
-col2.metric("Total Sales", "1,250", "-5%")
-col3.metric("Products", "150", "+3")
-
-st.caption("Illustrative placeholder data only.")
+st.navigation(pages).run()
