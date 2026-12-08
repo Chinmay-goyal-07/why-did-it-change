@@ -1,0 +1,27 @@
+product_id,name,category,supplier,cost_price,selling_price,stock_qty,reorder_level
+1,Basmati Rice 5kg,Grocery,Agro Traders,380,450,19,12
+2,Sunflower Oil 1L,Grocery,Agro Traders,131,145,59,18
+3,Wheat Flour 5kg,Grocery,Agro Traders,210,245,50,14
+4,Sugar 1kg,Grocery,Agro Traders,42,52,69,20
+5,Toor Dal 1kg,Grocery,Agro Traders,128,155,24,12
+6,Tea 500g,Beverages,Chai Distributors,210,260,18,14
+7,Instant Coffee 100g,Beverages,Chai Distributors,160,205,6,6
+8,Cold Drink 1L,Beverages,Fresh Beverages,48,60,82,22
+9,Biscuits Family Pack,Snacks,Snack House,24,30,67,28
+10,Namkeen 400g,Snacks,Snack House,70,90,39,12
+11,Chips 50g,Snacks,Snack House,8,10,60,50
+12,Chocolate Box,Snacks,Snack House,150,199,15,4
+13,Detergent 1kg,Household,CleanCo,82,105,12,10
+14,Dishwash Liquid 500ml,Household,CleanCo,70,92,13,8
+15,Floor Cleaner 1L,Household,CleanCo,95,125,9,6
+16,Soap Pack of 4,Personal Care,CareMart,110,140,18,12
+17,Shampoo 180ml,Personal Care,CareMart,130,170,13,8
+18,Toothpaste 150g,Personal Care,CareMart,75,95,59,14
+19,Milk 1L,Dairy,Local Dairy,52,60,55,45
+20,Butter 500g,Dairy,Local Dairy,265,310,5,6
+21,Paneer 200g,Dairy,Local Dairy,70,90,2,6
+22,Gift Box Assorted,Gifts,Festive Supplies,400,550,2,3
+23,Diya Pack,Gifts,Festive Supplies,60,99,9,6
+24,Notebook A4,Stationery,Paper Plus,28,40,6,4
+25,Hair Oil 100ml,Personal Care,CareMart,60,85,13,4
+26,Sewing Kit,Household,CleanCo,45,70,7,3
