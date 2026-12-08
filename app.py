@@ -12,6 +12,16 @@ st.set_page_config(
     layout="wide",
 )
 
+from core.data import get_products  # noqa: E402
+from ui.components import period_selector  # noqa: E402
+
+# Stop early with a clear message if the data files are missing.
+try:
+    get_products()
+except FileNotFoundError as error:
+    st.error(str(error))
+    st.stop()
+
 pages = [
     st.Page("pages/overview.py", title="Overview", icon="🏠", default=True),
     st.Page("pages/sales_analytics.py", title="Sales Analytics", icon="📈"),
@@ -21,5 +31,8 @@ pages = [
 
 st.sidebar.title("WhyDidItChange?")
 st.sidebar.caption("AI-powered business intelligence for local shops")
+
+# One comparison control shared by every page.
+period_selector()
 
 st.navigation(pages).run()

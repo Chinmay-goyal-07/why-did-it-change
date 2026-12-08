@@ -1,48 +1,32 @@
-import plotly.express as px
 import streamlit as st
 
 from ui.components import (
-    kpi_row,
+    current_period,
+    daily_comparison_chart,
+    kpi_cards,
+    load_period_sales,
+    movers_chart,
     page_header,
-    period_picker,
-    placeholder_notice,
-    sample_revenue_df,
+    product_changes,
 )
 
-page_header("Business Overview", "What changed in your shop, at a glance.")
-placeholder_notice()
+period = current_period()
+cur, prev = load_period_sales(period)
 
-period_picker()
+page_header("Business Overview", f"{period.label}  |  {period.describe()}")
 
-kpi_row(
-    [
-        ("Total Revenue", "₹2,50,000", "-12%"),
-        ("Profit", "₹38,000", "-18%"),
-        ("Orders", "1,250", "-5%"),
-        ("Avg Order Value", "₹200", "-7%"),
-    ]
+if cur.empty:
+    st.warning("No sales found in the current period.")
+    st.stop()
+
+kpi_cards(cur, prev)
+
+st.subheader("Revenue by day")
+st.plotly_chart(daily_comparison_chart(cur, prev, period))
+
+st.subheader("Biggest movers")
+st.caption(
+    "Which products gained or lost the most revenue compared with the previous period. "
+    "This is a simple first version; the full 'why' analysis will replace it."
 )
-
-st.subheader("Revenue trend")
-fig = px.line(sample_revenue_df(), x="Date", y="Revenue")
-st.plotly_chart(fig)
-
-st.subheader("What changed? (AI findings)")
-st.caption("This is where the investigation results will appear.")
-
-findings = [
-    (
-        "Sunflower Oil sales fell 30%",
-        "Units sold dropped from 300 to 210 while the price stayed the same.",
-        "Check supplier stock and nearby competitor prices.",
-    ),
-    (
-        "Profit margin fell 4 points",
-        "Supplier cost rose from ₹118 to ₹131; the selling price was not changed.",
-        "Review the selling price for items with rising costs.",
-    ),
-]
-for title, evidence, recommendation in findings:
-    with st.expander(title):
-        st.write(f"**Evidence:** {evidence}")
-        st.write(f"**Recommendation:** {recommendation}")
+st.plotly_chart(movers_chart(product_changes(cur, prev)))
