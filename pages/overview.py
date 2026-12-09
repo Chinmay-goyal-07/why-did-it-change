@@ -6,8 +6,11 @@ from ui.components import (
     kpi_cards,
     load_period_sales,
     movers_chart,
+    drivers_chart,
+    inr,
     page_header,
     product_changes,
+    revenue_drivers,
 )
 
 period = current_period()
@@ -30,3 +33,18 @@ st.caption(
     "This is a simple first version; the full 'why' analysis will replace it."
 )
 st.plotly_chart(movers_chart(product_changes(cur, prev)))
+
+st.subheader("What drove the change?")
+drivers = revenue_drivers(cur, prev)
+volume_total = float(drivers["volume_effect"].sum())
+price_total = float(drivers["price_effect"].sum())
+
+left, right = st.columns(2)
+left.metric("Volume effect (units sold)", inr(volume_total))
+right.metric("Price effect (selling prices)", inr(price_total))
+st.caption(
+    "Volume effect is the revenue gained or lost because more or fewer units were sold. "
+    "Price effect is the revenue gained or lost because selling prices changed. "
+    "Together they add up to the total revenue change."
+)
+st.plotly_chart(drivers_chart(drivers))

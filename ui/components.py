@@ -1,7 +1,7 @@
 """Reusable interface pieces.
 
-summarize() and product_changes() are TEMPORARY simple versions. When
-analysis/metrics.py and analysis/contribution.py exist, swap them in here.
+The numbers come from the analysis package (metrics, contributions, drivers).
+This file only reshapes them for display.
 """
 
 import pandas as pd
@@ -10,6 +10,8 @@ import streamlit as st
 
 from core.data import get_data_end, get_sales
 from core.periods import PERIOD_OPTIONS, Period, build_period
+from analysis.contributions import calculate_contributions
+from analysis.drivers import calculate_revenue_drivers
 from analysis.metrics import compare_periods
 
 
@@ -30,17 +32,6 @@ def inr(value: float) -> str:
             parts.insert(0, head)
         s = ",".join(parts + [tail])
     return f"{sign}₹{s}"
-
-
-def pct_change(cur: float, prev: float):
-    if prev == 0:
-        return None
-    return (cur - prev) / prev * 100
-
-
-def delta_text(cur: float, prev: float):
-    change = pct_change(cur, prev)
-    return None if change is None else f"{change:+.1f}%"
 
 
 # ---------- layout ----------
@@ -73,7 +64,7 @@ def load_period_sales(period: Period) -> tuple[pd.DataFrame, pd.DataFrame]:
 
 
 # ---------- numbers ----------
-    
+
 def kpi_cards(cur, prev):
     cmp = compare_periods(cur, prev)
 
@@ -91,16 +82,23 @@ def kpi_cards(cur, prev):
 
 def product_changes(cur: pd.DataFrame, prev: pd.DataFrame, by: str = "product_name") -> pd.DataFrame:
     """Revenue per product (or category) in both periods and how much it changed."""
-    df = pd.DataFrame(
-        {
-            "Current": cur.groupby(by)["revenue"].sum(),
-            "Previous": prev.groupby(by)["revenue"].sum(),
-            "Units": cur.groupby(by)["quantity"].sum(),
+    df = calculate_contributions(cur, prev, group_by=by, metric="revenue", top_n=10**9)
+    df = df.rename(
+        columns={
+            by: "Item",
+            "current": "Current",
+            "previous": "Previous",
+            "change": "Change",
+            "percentage_change": "Change %",
         }
-    ).fillna(0)
-    df["Change"] = df["Current"] - df["Previous"]
-    df["Change %"] = df.apply(lambda r: pct_change(r["Current"], r["Previous"]), axis=1)
-    return df.reset_index().rename(columns={by: "Item"})
+    )
+    df["Units"] = df["Item"].map(cur.groupby(by)["quantity"].sum()).fillna(0).astype(int)
+    return df[["Item", "Current", "Previous", "Units", "Change", "Change %"]]
+
+
+def revenue_drivers(cur: pd.DataFrame, prev: pd.DataFrame) -> pd.DataFrame:
+    """Per-product split of the revenue change into volume and price effects."""
+    return calculate_revenue_drivers(cur, prev, group_by="product_name")
 
 
 # ---------- charts ----------
@@ -145,4 +143,27 @@ def movers_chart(changes: pd.DataFrame, top: int = 5):
         labels={"Change": "Revenue change (₹)", "Item": ""},
     )
     fig.update_layout(yaxis={"categoryorder": "total ascending"}, showlegend=False)
+    return fig
+
+
+def drivers_chart(drivers: pd.DataFrame, top: int = 8):
+    """Volume and price effect for the products whose revenue changed the most."""
+    order = drivers["revenue_change"].abs().sort_values(ascending=False).head(top).index
+    chosen = drivers.loc[order]
+    long = chosen.melt(
+        id_vars="product_name",
+        value_vars=["volume_effect", "price_effect"],
+        var_name="Effect",
+        value_name="Revenue effect",
+    )
+    long["Effect"] = long["Effect"].map(
+        {"volume_effect": "Volume (units sold)", "price_effect": "Price"}
+    )
+    fig = px.bar(
+        long, x="Revenue effect", y="product_name", color="Effect", orientation="h",
+        barmode="relative",
+        color_discrete_map={"Volume (units sold)": "#1f77b4", "Price": "#ff7f0e"},
+        labels={"Revenue effect": "Revenue effect (₹)", "product_name": ""},
+    )
+    fig.update_layout(yaxis={"categoryorder": "total ascending"})
     return fig
