@@ -10,6 +10,7 @@ import streamlit as st
 
 from core.data import get_data_end, get_sales
 from core.periods import PERIOD_OPTIONS, Period, build_period
+from analysis.metrics import compare_periods
 
 
 # ---------- formatting ----------
@@ -72,29 +73,20 @@ def load_period_sales(period: Period) -> tuple[pd.DataFrame, pd.DataFrame]:
 
 
 # ---------- numbers ----------
+    
+def kpi_cards(cur, prev):
+    cmp = compare_periods(cur, prev)
 
-def summarize(sales: pd.DataFrame) -> dict:
-    revenue = float(sales["revenue"].sum())
-    profit = float(sales["profit"].sum())
-    orders = int(len(sales))
-    return {
-        "revenue": revenue,
-        "profit": profit,
-        "orders": orders,
-        "units": int(sales["quantity"].sum()),
-        "aov": revenue / orders if orders else 0.0,
-        "margin": profit / revenue * 100 if revenue else 0.0,
-    }
+    def pct(metric):
+        v = cmp[metric]["percentage_change"]
+        return None if v is None else f"{v:+.1f}%"
 
-
-def kpi_cards(cur: pd.DataFrame, prev: pd.DataFrame) -> None:
-    c, p = summarize(cur), summarize(prev)
     cols = st.columns(4)
-    cols[0].metric("Revenue", inr(c["revenue"]), delta_text(c["revenue"], p["revenue"]))
-    cols[1].metric("Profit", inr(c["profit"]), delta_text(c["profit"], p["profit"]))
-    cols[2].metric("Orders", f"{c['orders']:,}", delta_text(c["orders"], p["orders"]))
-    margin_delta = f"{c['margin'] - p['margin']:+.1f} pts"
-    cols[3].metric("Profit margin", f"{c['margin']:.1f}%", margin_delta)
+    cols[0].metric("Revenue", inr(cmp["revenue"]["current"]), pct("revenue"))
+    cols[1].metric("Profit", inr(cmp["profit"]["current"]), pct("profit"))
+    cols[2].metric("Orders", f"{cmp['orders']['current']:,}", pct("orders"))
+    m = cmp["profit_margin"]
+    cols[3].metric("Profit margin", f"{m['current']:.1f}%", f"{m['change']:+.1f} pts")
 
 
 def product_changes(cur: pd.DataFrame, prev: pd.DataFrame, by: str = "product_name") -> pd.DataFrame:
