@@ -58,8 +58,8 @@ streamlit run app.py
 ## Project structure
 
 ```
-app.py          Entry point and Overview page
-pages/          Streamlit pages (Sales, Inventory, AI Assistant)
+app.py          Entry point and page router
+pages/          Streamlit pages (Overview, Sales, Inventory, AI Assistant)
 ui/             Reusable interface components and charts
 core/           Data access layer and schema (shared by both teammates)
 analysis/       The "why" engine: metrics, contribution, anomalies, insights
@@ -82,7 +82,7 @@ See [docs/architecture.md](docs/architecture.md) for details and [core/schema.md
 
 ## Roadmap
 
-- [ ] Week 1: dataset, schema, database, basic app with four pages
+- [1] Week 1: dataset, schema, database, basic app with four pages
 - [ ] Week 2: change detection and anomaly detection
 - [ ] Week 3: AI explanations and chat interface
 - [ ] Week 4: dashboard polish, testing, deployment
