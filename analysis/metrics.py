@@ -21,7 +21,10 @@ def calculate_metrics(sales: pd.DataFrame) -> dict:
             "orders": 0,
             "profit_margin": 0.0,
         }
-
+    missing = {"revenue", "profit", "quantity"} - set(sales.columns)
+    if missing:
+        raise ValueError(f"Missing columns: {missing}")
+        
     revenue = float(sales["revenue"].sum())
     profit = float(sales["profit"].sum())
     quantity = int(sales["quantity"].sum())
