@@ -24,6 +24,7 @@ except FileNotFoundError as error:
 
 pages = [
     st.Page("pages/overview.py", title="Overview", icon="🏠", default=True),
+    st.Page("pages/findings.py", title="Findings", icon="🔎"),
     st.Page("pages/sales_analytics.py", title="Sales Analytics", icon="📈"),
     st.Page("pages/inventory.py", title="Inventory", icon="📦"),
     st.Page("pages/ai_assistant.py", title="AI Assistant", icon="🤖"),

@@ -8,30 +8,13 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
-from core.data import get_data_end, get_sales
+from core.data import get_data_end, get_dead_stock, get_products, get_purchases, get_sales
+from core.formatting import inr  # noqa: F401  (pages import inr from here)
 from core.periods import PERIOD_OPTIONS, Period, build_period
 from analysis.contributions import calculate_contributions
 from analysis.drivers import calculate_revenue_drivers
+from analysis.insights import generate_findings
 from analysis.metrics import compare_periods
-
-
-# ---------- formatting ----------
-
-def inr(value: float) -> str:
-    """Format a number with Indian digit grouping, e.g. ₹2,50,000."""
-    n = int(round(value))
-    sign = "-" if n < 0 else ""
-    s = str(abs(n))
-    if len(s) > 3:
-        head, tail = s[:-3], s[-3:]
-        parts = []
-        while len(head) > 2:
-            parts.insert(0, head[-2:])
-            head = head[:-2]
-        if head:
-            parts.insert(0, head)
-        s = ",".join(parts + [tail])
-    return f"{sign}₹{s}"
 
 
 # ---------- layout ----------
@@ -167,3 +150,40 @@ def drivers_chart(drivers: pd.DataFrame, top: int = 8):
     )
     fig.update_layout(yaxis={"categoryorder": "total ascending"})
     return fig
+
+
+# ---------- findings ----------
+
+SEVERITY_ICONS = {"high": "🔴", "medium": "🟠", "low": "🟡"}
+TYPE_LABELS = {
+    "summary": "Summary",
+    "product_change": "Products",
+    "stockout": "Stock-outs",
+    "margin": "Margins",
+    "price_change": "Pricing",
+    "dead_stock": "Dead stock",
+    "low_stock": "Low stock",
+    "anomaly": "Unusual days",
+}
+
+
+def load_findings(period: Period, cur: pd.DataFrame, prev: pd.DataFrame) -> list[dict]:
+    """Run the findings engine on the data for the chosen period."""
+    start = "2000-01-01"
+    return generate_findings(
+        period, cur, prev,
+        history=get_sales(start, period.cur_end),
+        products=get_products(),
+        purchases=get_purchases(start, period.cur_end),
+        dead_stock=get_dead_stock(60),
+    )
+
+
+def render_findings(findings: list[dict], limit: int | None = None, expand_first: int = 2) -> None:
+    """Show findings as expandable cards: evidence first, then what to do."""
+    shown = findings if limit is None else findings[:limit]
+    for i, f in enumerate(shown):
+        with st.expander(f"{SEVERITY_ICONS[f['severity']]} {f['title']}", expanded=i < expand_first):
+            st.write(f"**Evidence:** {f['evidence']}")
+            st.write(f"**Recommendation:** {f['recommendation']}")
+            st.caption(f"{TYPE_LABELS.get(f['type'], f['type'])} | {f['severity'].title()} priority")

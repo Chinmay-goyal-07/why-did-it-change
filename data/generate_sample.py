@@ -14,6 +14,8 @@ Compare the last 30 days with the 30 days before that:
   3. Tea 500g: stock-out, so sales fall to zero for several days.
   4. Detergent 1kg: sales volume drops about 45% in the last 30 days.
   5. Notebook A4, Hair Oil 100ml, Sewing Kit: dead stock (no sales for 60+ days).
+  6. Wheat Flour 5kg: price cut from 245 to 225 (18 days ago); volume rises 15%.
+  7. Toor Dal 1kg: price raised from 155 to 165 (22 days ago); volume falls 10%.
 """
 
 import argparse
@@ -31,9 +33,9 @@ DIWALI = pd.Timestamp("2026-11-08")
 PRODUCTS = [
     ("Basmati Rice 5kg", "Grocery", "Agro Traders", 380, 450, 6, {}),
     ("Sunflower Oil 1L", "Grocery", "Agro Traders", 118, 145, 9, {"cost_hike": (131, 35)}),
-    ("Wheat Flour 5kg", "Grocery", "Agro Traders", 210, 245, 7, {}),
+    ("Wheat Flour 5kg", "Grocery", "Agro Traders", 210, 245, 7, {"price_change": (225, 18, 1.15)}),
     ("Sugar 1kg", "Grocery", "Agro Traders", 42, 52, 10, {}),
-    ("Toor Dal 1kg", "Grocery", "Agro Traders", 128, 155, 6, {}),
+    ("Toor Dal 1kg", "Grocery", "Agro Traders", 128, 155, 6, {"price_change": (165, 22, 0.9)}),
     ("Tea 500g", "Beverages", "Chai Distributors", 210, 260, 7, {"stockout": True}),
     ("Instant Coffee 100g", "Beverages", "Chai Distributors", 160, 205, 3, {}),
     ("Cold Drink 1L", "Beverages", "Fresh Beverages", 48, 60, 11, {}),
@@ -60,7 +62,7 @@ PRODUCTS = [
 
 def demand_multiplier(day, end, extras):
     """Everything that changes how many units are wanted on a given day."""
-    m = 1.15 if day.dayofweek >= 5 else 1.0  # weekend
+    m = 1.15 if day.day_of_week >= 5 else 1.0  # weekend
     if day.day <= 5:
         m *= 1.12  # salary-day effect
 
@@ -79,6 +81,9 @@ def demand_multiplier(day, end, extras):
 
     if "volume_drop" in extras and day > end - pd.Timedelta(days=30):
         m *= extras["volume_drop"]
+    pc = extras.get("price_change")
+    if pc and day >= end - pd.Timedelta(days=pc[1]):
+        m *= pc[2]  # demand reacts to the price change
     return m
 
 
@@ -105,6 +110,10 @@ def generate(end, seed):
         current_cost = cost
         pending = None  # (arrival_date, qty, unit_cost)
 
+        price_new, price_days_ago, _ = ex.get("price_change", (None, None, 1.0))
+        price_date = end - pd.Timedelta(days=price_days_ago) if price_days_ago else None
+        current_price = price
+
         hike_cost, hike_days_ago = ex.get("cost_hike", (None, None))
         hike_date = end - pd.Timedelta(days=hike_days_ago) if hike_days_ago else None
         last_sale = (
@@ -112,12 +121,16 @@ def generate(end, seed):
             if "last_sale_days_ago" in ex else None
         )
         # Tea: no restock orders for a stretch, so stock runs out
-        block_from = end - pd.Timedelta(days=30)
+        block_from = end - pd.Timedelta(days=14)
         block_to = end - pd.Timedelta(days=9)
 
         for day in dates:
             if hike_date is not None and day >= hike_date:
                 current_cost = hike_cost
+            if price_date is not None and day >= price_date:
+                current_price = price_new
+            if ex.get("stockout") and day == block_from:
+                stock, pending = 0, None  # the shelf is empty from this day
 
             if pending and day >= pending[0]:
                 _, qty, ucost = pending
@@ -144,7 +157,7 @@ def generate(end, seed):
                 )
                 region = "Home Delivery" if rng.random() < 0.25 else "Walk-in"
                 sales.append(
-                    (sale_id, day.date(), pid, q, price, current_cost, customer, region)
+                    (sale_id, day.date(), pid, q, current_price, current_cost, customer, region)
                 )
                 sale_id += 1
 
@@ -154,7 +167,7 @@ def generate(end, seed):
                 pending = (arrive, order_qty, current_cost)
 
         products.append(
-            (pid, name, cat, supplier, current_cost, price, stock, reorder_level)
+            (pid, name, cat, supplier, current_cost, current_price, stock, reorder_level)
         )
 
     products_df = pd.DataFrame(
