@@ -58,25 +58,48 @@ Pages call these and never run SQL directly. Each returns a pandas DataFrame.
 | Function | Returns |
 |---|---|
 | `get_products()` | all rows of `products` |
-| `get_sales(start, end)` | sales between two dates, with product name and category joined |
+| `get_sales(start, end)` | sales between two dates, with `product_name`, `category`, `revenue` and `profit` added |
 | `get_purchases(start, end)` | purchases between two dates |
 | `get_low_stock()` | products at or below reorder level |
 | `get_dead_stock(days=60)` | products with no sales in the last N days |
 
 ## Analysis output format (`analysis/insights.py`)
 
-The "why" engine returns a list of findings. Each finding is a dictionary:
+`generate_findings(...)` returns a list of findings, sorted by priority. Each finding is a dictionary:
 
 ```json
 {
-  "title": "Product A sales fell 40%",
-  "metric": "revenue",
-  "change_amount": -120000,
-  "change_percent": -40.0,
-  "share_of_total_change": 0.46,
-  "evidence": "Units sold dropped from 500 to 300; price unchanged.",
-  "recommendation": "Check supplier stock and any competitor pricing."
+  "type": "margin",
+  "severity": "medium",
+  "title": "Sunflower Oil 1L margin fell from 16.6% to 9.7%",
+  "metric": "profit",
+  "change_amount": -1523.7,
+  "change_percent": null,
+  "share_of_total_change": null,
+  "evidence": "Average cost per unit rose from ₹121 to ₹131 while the selling price stayed at ₹145.",
+  "recommendation": "Raise the price to about ₹157 to restore the old 17% margin.",
+  "impact": 1523.7
 }
 ```
 
-Person B can build the report page against this format before the engine exists.
+| Field | Meaning |
+|---|---|
+| type | summary, product_change, stockout, margin, price_change, dead_stock, low_stock, anomaly |
+| severity | high, medium or low (impact compared with the previous period's revenue) |
+| metric | revenue, profit or stock |
+| change_amount | change in rupees (negative = loss); may be null |
+| change_percent | percentage change; may be null |
+| share_of_total_change | **percent** (46.0 means 46%) of the overall change; null when not relevant |
+| impact | absolute rupee size, used only for sorting |
+
+## Analysis modules
+
+| Module | Purpose |
+|---|---|
+| `metrics.py` | revenue, profit, margin and period comparison |
+| `contributions.py` | which products or categories drove the change |
+| `drivers.py` | revenue change split into volume and price effects (product level) |
+| `profit_drivers.py` | profit change split into volume, price and cost effects (product level) |
+| `anomalies.py` | stock-outs, margin squeezes, unusual sales days |
+| `festivals.py` | approximate festival calendar for seasonal explanations |
+| `insights.py` | combines everything into findings |

@@ -4,12 +4,14 @@ from ui.components import (
     current_period,
     daily_comparison_chart,
     kpi_cards,
+    load_findings,
     load_period_sales,
     movers_chart,
     drivers_chart,
     inr,
     page_header,
     product_changes,
+    render_findings,
     revenue_drivers,
 )
 
@@ -23,6 +25,11 @@ if cur.empty:
     st.stop()
 
 kpi_cards(cur, prev)
+
+st.subheader("Key findings")
+findings = load_findings(period, cur, prev)
+render_findings(findings, limit=4)
+st.page_link("pages/findings.py", label=f"See all {len(findings)} findings", icon="🔎")
 
 st.subheader("Revenue by day")
 st.plotly_chart(daily_comparison_chart(cur, prev, period))
