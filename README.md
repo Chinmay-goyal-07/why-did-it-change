@@ -12,27 +12,27 @@ Most tools show *what* your numbers are. WhyDidItChange tells you *what changed,
 
 | Feature | What it does |
 |---|---|
-| Data upload | Upload CSV/Excel or connect a SQL database |
-| Period comparison | Compare any two time periods (e.g. this month vs last month) |
-| Change investigation | Ranks which products, categories or regions explain the change |
-| Anomaly detection | Flags unusual sales, stock or margin movements |
-| AI assistant | Ask "why" questions in plain language; answers cite the data |
-| Reports | Visual reports with written explanations |
-
+| Period comparison | Compare the latest 7 or 30 days, or this month against last month |
+| Change investigation | Ranks which products and categories drove a change, and splits it into volume, price and cost effects |
+| Findings | Plain-language findings with evidence and a recommendation, ordered by priority |
+| Anomaly and stock detection | Flags stock-outs, margin squeezes, dead stock, low stock and unusual sales days |
+| Assistant | Ask "why" questions in plain language. Answers are computed from your data and show their evidence |
+| Data upload | *Planned:* upload your own CSV or Excel files |
 ## How the "why" engine works
 
 1. **SQL / pandas** compute metrics and compare two periods.
 2. **Contribution analysis** splits a change into volume and price effects and ranks the biggest contributors.
-3. **Statistics** (z-scores, rolling averages) flag anomalies.
-4. **A language model** only *explains* the computed results. It never reads raw data or invents numbers.
-
+3. **Driver analysis** splits revenue and profit changes into volume, price and cost effects, so the parts add up exactly to the total.
+4. **Detectors** flag stock-outs, margin squeezes, dead stock and unusual sales days, and a festival calendar helps separate seasonal dips from real problems.
+5. **The assistant is rule-based, not an LLM.** It matches your question to one of these analyses and writes the answer from fixed templates. Every number is calculated from your data, never invented, and each answer shows its evidence.
 ## Tech stack
 
 - Python, Streamlit (interface)
 - pandas, NumPy (data processing)
 - Plotly (charts)
-- SQLAlchemy + PostgreSQL or SQLite (database)
-- An LLM API for explanations and chat
+- CSV files are used as data
+- pytest for tests
+
 
 ## Getting started
 
