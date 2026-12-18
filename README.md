@@ -82,9 +82,9 @@ See [docs/architecture.md](docs/architecture.md) for details and [core/schema.md
 
 ## Roadmap
 
-- [1] Week 1: dataset, schema, database, basic app with four pages
-- [ ] Week 2: change detection and anomaly detection
-- [ ] Week 3: AI explanations and chat interface
+- [x] Week 1: dataset, schema, database, basic app with four pages
+- [x] Week 2: change detection and anomaly detection
+- [x] Week 3: AI explanations and chat interface
 - [ ] Week 4: dashboard polish, testing, deployment
 
 See [docs/project_plan.md](docs/project_plan.md).
