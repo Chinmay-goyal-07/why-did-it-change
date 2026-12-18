@@ -1,0 +1,248 @@
+--- /tmp/ai_assistant_orig_lf.py	2026-12-16 11:08:42.052212461 +0000
++++ /tmp/ai_assistant_new_lf.py	2026-12-16 11:08:42.052379846 +0000
+@@ -34,6 +34,7 @@
+     get_biggest_losers,
+ )
+ from analysis.drivers import calculate_revenue_drivers
++from analysis.findings import generate_findings
+ from analysis.insights import generate_business_insights
+ from analysis.inventory import recommend_reorders
+ from analysis.investigation import investigate_category
+@@ -41,7 +42,7 @@
+     calculate_profit_drivers,
+     get_biggest_cost_increases,
+ )
+-from core.data import get_data_end, get_products, get_sales
++from core.data import get_data_end, get_dead_stock, get_products, get_purchases, get_sales
+ from ui.components import inr, page_header
+ 
+ logger = logging.getLogger(__name__)
+@@ -223,7 +224,18 @@
+                 f"overstated."
+             )
+ 
++    # Findings engine: stock-out gaps, festival effects and price verdicts.
++    window = SimpleNamespace(
++        cur_start=current_start, cur_end=end,
++        prev_start=previous_start, prev_end=previous_end, cur_days=PERIOD_DAYS,
++    )
++    findings = generate_findings(
++        window, current, previous, history, products,
++        get_purchases("2000-01-01", end), get_dead_stock(DEAD_STOCK_DAYS),
++    )
++
+     return {
++        "findings": findings,
+         "end": end,
+         "current_start": current_start,
+         "previous_start": previous_start,
+@@ -268,6 +280,27 @@
+     return r"\b" + r"\s+".join(escaped) + r"s?\b"
+ 
+ 
++SIZE_TOKEN = re.compile(r"^\d+(?:\.\d+)?(?:kg|gm|g|ltr|l|ml|pcs?)$")
++
++
++def _short_aliases(product_names) -> dict:
++    """Everyday names without the pack size: "Tea 500g" -> "tea".
++
++    Only aliases that point at exactly one product are used, so an ambiguous
++    word never picks a product by itself.
++    """
++    found: dict[str, list[str]] = {}
++    for name in product_names:
++        words = normalise(name).split()
++        while words and SIZE_TOKEN.match(words[-1]):
++            words.pop()
++        alias = " ".join(words)
++        if alias and alias != normalise(name):
++            found.setdefault(alias, []).append(name)
++    return {a: names[0] for a, names in found.items()
++            if len(names) == 1 and a not in STOPWORDS}
++
++
+ def find_entities(question: str, product_names, category_names):
+     """Return (products, categories) named in the question.
+ 
+@@ -276,14 +309,14 @@
+     matched a second time. Products are checked before categories on ties.
+     """
+     text = f" {normalise(question)} "
+-    candidates = [("product", n) for n in product_names] + [
+-        ("category", n) for n in category_names
+-    ]
+-    candidates.sort(key=lambda c: len(normalise(c[1])), reverse=True)
++    candidates = [("product", n, normalise(n)) for n in product_names]
++    candidates += [("product", full, alias)
++                   for alias, full in _short_aliases(product_names).items()]
++    candidates += [("category", n, normalise(n)) for n in category_names]
++    candidates.sort(key=lambda c: len(c[2]), reverse=True)
+ 
+     products, categories = [], []
+-    for kind, name in candidates:
+-        norm = normalise(name)
++    for kind, name, norm in candidates:
+         if not norm:
+             continue
+         matches = list(re.finditer(_name_pattern(norm), text))
+@@ -879,12 +912,21 @@
+             status = "above its reorder level"
+         lines += ["", f"Current stock: **{stock:,.0f} units** (reorder level {reorder:,.0f}), "
+                       f"which is {status}."]
+-    lines += [
+-        "",
+-        "Only the current stock level is available, not stock over time. The "
+-        "data therefore **cannot establish whether a stockout occurred** in "
+-        "either period, and this answer does not assume one.",
+-    ]
++    gap = any(f["type"] == "stockout" and f["title"].startswith(name)
++              for f in getattr(ctx, "findings", []))
++    if gap:
++        lines += [
++            "",
++            "Stock levels over time are not recorded, but the sales and restock "
++            "history show a **stock-out for this product** (details below).",
++        ]
++    else:
++        lines += [
++            "",
++            "Only the current stock level is available, not stock over time. The "
++            "data therefore **cannot establish whether a stockout occurred** in "
++            "either period, and this answer does not assume one.",
++        ]
+     return lines
+ 
+ 
+@@ -951,6 +993,24 @@
+     return _table(headers, rows)
+ 
+ 
++def _category_profit_row(ctx, category: str):
++    """Profit figures for a category, summed from its products.
++
++    Price and cost effects are only meaningful per product. Computed on the
++    category's average price, they pick up the shift between cheap and
++    expensive products and can show a price or cost effect that never happened.
++    """
++    names = ctx.products.loc[ctx.products["category"] == category, "name"]
++    rows = ctx.product_profit[ctx.product_profit["product_name"].isin(names)]
++    if rows.empty:
++        return None
++    return rows[[
++        "previous_quantity", "current_quantity", "previous_revenue", "current_revenue",
++        "previous_profit", "current_profit", "volume_effect", "price_effect",
++        "cost_effect", "profit_change", "unexplained_difference",
++    ]].sum()
++
++
+ def _category_answer(category: str, focus: str, ctx) -> str:
+     inv = investigate_category(ctx.current, ctx.previous, category, top_n=TOP_N)
+     lines = [f"## {category} (category)", "", *_window_lines(ctx), ""]
+@@ -969,7 +1029,7 @@
+         "",
+     ]
+ 
+-    row = _lookup(ctx.category_profit, "category", category)
++    row = _category_profit_row(ctx, category)
+     if row is not None:
+         lines += _summary_table(row, unit_rows=False) + [""]
+ 
+@@ -1010,7 +1070,8 @@
+ 
+     lines += [
+         "",
+-        "*Average price and cost are not shown at category level because they shift "
++        "*Volume, price and cost effects are summed over individual products. Average price "
++        "and cost are not shown at category level because they shift "
+         "with the mix of products sold. Ask \"Did " + category + " prices change?\" for a "
+         "like-for-like check. These figures identify which products are associated "
+         "with the change; they do not establish the business cause.*",
+@@ -1537,6 +1598,53 @@
+ }
+ 
+ 
++FINDING_TYPES_BY_HANDLER = {
++    "revenue": {"summary", "stockout", "price_change"},
++    "revenue_contributors": {"summary", "stockout"},
++    "price_volume": {"price_change"},
++    "overview": {"summary", "stockout", "margin", "price_change"},
++    "margin": {"margin"},
++    "profit": {"margin", "price_change"},
++    "profit_decliners": {"margin"},
++    "cost_increases": {"margin"},
++    "not_selling": {"dead_stock", "stockout"},
++    "restock": {"low_stock", "stockout"},
++}
++
++
++def _findings_section(route: Route, ctx) -> str:
++    """Extra evidence from analysis/findings.py that the handlers above cannot see."""
++    findings = getattr(ctx, "findings", [])
++    if route.handler == "product":
++        names = list(route.products)
++    elif route.handler == "category":
++        names = list(ctx.products.loc[ctx.products["category"].isin(route.categories), "name"])
++    else:
++        names = None
++
++    if names is not None:
++        picked = [f for f in findings
++                  if f["type"] != "summary" and any(f["title"].startswith(n) for n in names)]
++    else:
++        wanted = FINDING_TYPES_BY_HANDLER.get(route.handler, set())
++        picked = [f for f in findings if f["type"] in wanted]
++
++    bullets = []
++    for f in picked:
++        if f["type"] == "summary":
++            # The numbers are already in the answer; keep only the seasonal note.
++            marker = "The previous period included"
++            if marker not in f["evidence"]:
++                continue
++            bullets.append("- " + f["evidence"][f["evidence"].index(marker):]
++                           + f" *{f['recommendation']}*")
++        else:
++            bullets.append(f"- **{f['title']}.** {f['evidence']} *{f['recommendation']}*")
++    if not bullets:
++        return ""
++    return "\n".join(["### What else the data shows", "", *bullets[:4]])
++
++
+ def answer_question(question: str, ctx) -> str:
+     """Route the question, run the handler, and never raise into the UI."""
+     try:
+@@ -1546,6 +1654,13 @@
+         logger.exception("AI assistant failed on question: %s", question)
+         return (f"Sorry, I couldn't complete that analysis ({type(error).__name__}: {error}). "
+                 f"Try rephrasing the question or ask something else.")
++    try:
++        extra = _findings_section(route, ctx)
++    except Exception:  # noqa: BLE001 - the main answer is still useful without it
++        logger.exception("Findings section failed for: %s", question)
++        extra = ""
++    if extra:
++        reply += "\n\n" + extra
+     label = HANDLER_LABELS.get(route.handler)
+     return reply + (f"\n\n*Analysis used: {label}.*" if label else "")
+ 
+@@ -1578,7 +1693,7 @@
+     st.write("Try asking:")
+     columns = st.columns(len(SUGGESTIONS))
+     for column, suggestion in zip(columns, SUGGESTIONS):
+-        if column.button(suggestion, use_container_width=True):
++        if column.button(suggestion):
+             st.session_state.pending = suggestion
+ 
+     # ---------- display chat ----------
+@@ -1598,6 +1713,11 @@
+         })
+         st.rerun()
+ 
++    st.caption(
++        f"The assistant always compares the latest {PERIOD_DAYS} days with the "
++        f"{PERIOD_DAYS} days before them. The period chosen in the sidebar applies "
++        "to the other pages."
++    )
+     caption = f"Analysis based on data available through {_date(ctx.end)}."
+     if DATA_IS_SAMPLE:
+         caption += (" The data is synthetic sample data, so results illustrate the "

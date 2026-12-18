@@ -13,7 +13,7 @@ from core.formatting import inr  # noqa: F401  (pages import inr from here)
 from core.periods import PERIOD_OPTIONS, Period, build_period
 from analysis.contributions import calculate_contributions
 from analysis.drivers import calculate_revenue_drivers
-from analysis.insights import generate_findings
+from analysis.findings import generate_findings
 from analysis.metrics import compare_periods
 
 
