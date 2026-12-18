@@ -6,8 +6,8 @@ Run from the project folder with:  py -m pytest
 import pandas as pd
 import pytest
 
-from analysis.anomalies import detect_daily_anomalies, detect_stockouts
-from analysis.insights import generate_findings
+from analysis.anomalies import detect_daily_anomalies, detect_stockout_gaps
+from analysis.findings import generate_findings
 from analysis.profit_drivers import calculate_profit_drivers
 from core.data import (
     get_data_end, get_dead_stock, get_products, get_purchases, get_sales,
@@ -93,9 +93,9 @@ def test_stockout_needs_a_restock_to_count():
     history = _history(units)
     as_of = history["date"].max()
     restock = pd.DataFrame({"product_id": [1], "date": [pd.Timestamp("2026-10-26")]})
-    assert len(detect_stockouts(history, restock, PRODUCTS, as_of)) == 1
+    assert len(detect_stockout_gaps(history, restock, PRODUCTS, as_of)) == 1
     # Same gap without a restock is dead stock or seasonal, not a stock-out.
-    assert detect_stockouts(history, NO_PURCHASES, PRODUCTS, as_of).empty
+    assert detect_stockout_gaps(history, NO_PURCHASES, PRODUCTS, as_of).empty
 
 
 def test_daily_spike_is_flagged():

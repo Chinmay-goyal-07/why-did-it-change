@@ -63,7 +63,7 @@ Pages call these and never run SQL directly. Each returns a pandas DataFrame.
 | `get_low_stock()` | products at or below reorder level |
 | `get_dead_stock(days=60)` | products with no sales in the last N days |
 
-## Analysis output format (`analysis/insights.py`)
+## Analysis output format (`analysis/findings.py`)
 
 `generate_findings(...)` returns a list of findings, sorted by priority. Each finding is a dictionary:
 
@@ -99,7 +99,10 @@ Pages call these and never run SQL directly. Each returns a pandas DataFrame.
 | `metrics.py` | revenue, profit, margin and period comparison |
 | `contributions.py` | which products or categories drove the change |
 | `drivers.py` | revenue change split into volume and price effects (product level) |
-| `profit_drivers.py` | profit change split into volume, price and cost effects (product level) |
-| `anomalies.py` | stock-outs, margin squeezes, unusual sales days |
+| `profit_drivers.py` | profit change split into volume, price and cost effects |
+| `anomalies.py` | unusual sales days, stock-out gaps, margin squeezes |
+| `inventory.py` | low stock, current stock-outs, dead stock, reorder suggestions |
+| `investigation.py` | drill into one category across two periods |
+| `insights.py` | summary text and metrics bundle (`generate_business_insights`) |
+| `findings.py` | structured findings with evidence and recommendations (`generate_findings`) |
 | `festivals.py` | approximate festival calendar for seasonal explanations |
-| `insights.py` | combines everything into findings |
